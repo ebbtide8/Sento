@@ -110,82 +110,36 @@
   <div id="loading">カレンダーからデータを取得しています...</div>
 
   <div id="content" style="display: none;">
-    <h2 class="open-header">🟢 営業中 <span style="font-size: 0.8rem; font-weight: normal; color: #666;">(タップで地図)</span></h2>
+    <h2 class="open-header">♨️ 営業中 <span style="font-size: 0.8rem; font-weight: normal; color: #666;">(タップで地図)</span></h2>
     <ul id="open-list" class="sento-list"></ul>
 
-    <h2 class="closed-header">🔴 定休日</h2>
+    <h2 class="closed-header">💤 定休日</h2>
     <ul id="closed-list" class="sento-list"></ul>
   </div>
 
-    <script>
-      // 1. 【設定】GASのウェブアプリURLをここに貼り付けます
-      const GAS_API_URL =
+  <script>
+    // 1. 【設定】GASのウェブアプリURLをここに貼り付けます
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzQIV74AblD3GTg1kAwKtSCq7PGKPNmK-3S43mSpjaUFtk6_pYAxJXnPD3l3qsnQ9bT/exec'; // ご自身のURLに置き換えてください
-    
-      // 2. 【設定】行きつけの銭湯リスト（10〜20軒分）
-      // mapUrl に、Googleマップの「共有URL」を登録します。
-      // （※URLがない場合は、登録しておいた名前でGoogleマップを検索するURLを自動生成するようにしています）
-      const SENTO_MASTER = [
-        { name: "戎湯", mapUrl: "https://maps.app.goo.gl/crXTYPPBuBpuaxd36" },
-        {
-          name: "みどり温泉",
-          mapUrl: "https://maps.app.goo.gl/myhLtXFPKkkXZjG4A",
-        },
-        {
-          name: "パール温泉",
-          mapUrl: "https://maps.app.goo.gl/XXcEbyANJYCGH7NKA",
-        },
-        {
-          name: "湯処あべの橋",
-          mapUrl: "https://maps.app.goo.gl/Tf18ABjXU5a6xBFR6",
-        },
-        {
-          name: "いりふね温泉",
-          mapUrl: "https://maps.app.goo.gl/vzQKvTYkrPQkrQeJ9",
-        },
-        {
-          name: "つるが丘温泉",
-          mapUrl: "https://maps.app.goo.gl/ExCvF3jRZFkVEG7VA",
-        },
-        {
-          name: "太平のゆ",
-          mapUrl: "https://maps.app.goo.gl/Gp9U4MELFnFNEfxC6",
-        },
-        {
-          name: "朝日温泉／平野",
-          mapUrl: "https://maps.app.goo.gl/x7KUZboH9RdmXwfS9",
-        },
-        {
-          name: "朝日温泉／住吉",
-          mapUrl: "https://maps.app.goo.gl/w8erVyJYW24U8X2n6",
-        },
-        {
-          name: "生駒温泉",
-          mapUrl: "https://maps.app.goo.gl/zCeLwdyCFYn3rTHQA",
-        },
-        {
-          name: "葉村温泉",
-          mapUrl: "https://maps.app.goo.gl/PV7UNVe6zMPUokQBA",
-        },
-        {
-          name: "白玉温泉",
-          mapUrl: "https://maps.app.goo.gl/cpUz5aSwAvWsdAqx9",
-        },
-        {
-          name: "不動の湯",
-          mapUrl: "https://maps.app.goo.gl/2Mey4z1GFVXyKvRb6",
-        },
-        {
-          name: "末広温泉",
-          mapUrl: "https://maps.app.goo.gl/121mPdh2GhMq9WYC7",
-        },
-        {
-          name: "福徳温泉",
-          mapUrl: "https://maps.app.goo.gl/MD9PTY5LFcNi2ipo8",
-        },
-        { name: "めがね温泉", mapUrl: "" }, // 空欄の場合は自動検索になります
-        // ... 必要に応じて追加してください
-      ];
+
+    // 2. 【設定】行きつけの銭湯リスト
+    const SENTO_MASTER = [
+      { name: "戎湯", mapUrl: "https://maps.app.goo.gl/crXTYPPBuBpuaxd36" },
+      { name: "みどり温泉", mapUrl: "https://maps.app.goo.gl/myhLtXFPKkkXZjG4A" },
+      { name: "パール温泉", mapUrl: "https://maps.app.goo.gl/XXcEbyANJYCGH7NKA" },
+      { name: "湯処あべの橋", mapUrl: "https://maps.app.goo.gl/Tf18ABjXU5a6xBFR6" },
+      { name: "いりふね温泉", mapUrl: "https://maps.app.goo.gl/vzQKvTYkrPQkrQeJ9" },
+      { name: "つるが丘温泉", mapUrl: "https://maps.app.goo.gl/ExCvF3jRZFkVEG7VA" },
+      { name: "太平のゆ", mapUrl: "https://maps.app.goo.gl/Gp9U4MELFnFNEfxC6" },
+      { name: "朝日温泉／平野区", mapUrl: "https://maps.app.goo.gl/x7KUZboH9RdmXwfS9" },
+      { name: "朝日温泉／住吉区", mapUrl: "https://maps.app.goo.gl/w8erVyJYW24U8X2n6" },
+      { name: "葉村温泉", mapUrl: "https://maps.app.goo.gl/PV7UNVe6zMPUokQBA" },
+      { name: "生駒温泉", mapUrl: "https://maps.app.goo.gl/zCeLwdyCFYn3rTHQA" },
+      { name: "白玉温泉", mapUrl: "https://maps.app.goo.gl/cpUz5aSwAvWsdAqx9" },
+      { name: "不動の湯", mapUrl: "https://maps.app.goo.gl/2Mey4z1GFVXyKvRb6" },
+      { name: "末広温泉", mapUrl: "https://maps.app.goo.gl/121mPdh2GhMq9WYC7" }
+      { name: "福徳温泉", mapUrl: "https://maps.app.goo.gl/MD9PTY5LFcNi2ipo8" },
+      { name: "めがね温泉", mapUrl: "" },
+    ];
 
     let apiData = null; // GASから取得したデータを保存する変数
     let currentTab = 'today'; // 現在のタブ（初期値は今日）
