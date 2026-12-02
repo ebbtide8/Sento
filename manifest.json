@@ -1,0 +1,21 @@
+{
+  "short_name": "SentoNavi",
+  "name": "SentoNavi",
+  "icons": [
+    {
+      "src": "icon-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "index.html",
+  "background_color": "#fdf5e0",
+  "theme_color": "#7097b1",
+  "display": "standalone",
+  "orientation": "portrait"
+}
