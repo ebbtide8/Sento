@@ -91,10 +91,10 @@
     }
     .tab-button {
       flex: 1;
-      padding: 11px 8px;
+      padding: 11px 4px;
       text-align: center;
       font-weight: 400;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       line-height: 1.35;
       background-color: var(--tab-inactive);
       color: #666666;
@@ -102,6 +102,11 @@
       user-select: none;
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.2s, color 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 54px;
     }
     .tab-button.active {
       background-color: var(--tab-active);
@@ -109,8 +114,9 @@
     }
     .tab-date {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       margin-top: 2px;
+      text-align: center;
     }
 
     h2 {
@@ -145,7 +151,7 @@
       font-weight: 400;
       font-size: 0.95rem;
       cursor: pointer;
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease, color 0.2s ease;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
@@ -153,10 +159,18 @@
       transform: scale(0.97);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
+    /* 営業時間中：白地に7097b1文字 */
     .open-card {
-      color: #333333;
+      background: #ffffff;
+      color: #7097b1;
+    }
+    /* 営業時間外：非アクティブタブと同じ薄いグレー地にグレー文字 */
+    .outside-hours-card {
+      background: var(--tab-inactive);
+      color: #666666;
     }
     .closed-card {
+      background: #ffffff;
       color: #777777;
       opacity: 0.72;
     }
@@ -178,7 +192,7 @@
       letter-spacing: 0.04em;
     }
 
-    /* 設定モーダル */
+    /* 共通モーダル */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -195,7 +209,7 @@
     .modal-card {
       background: #ffffff;
       width: 100%;
-      max-width: 360px;
+      max-width: 340px;
       border-radius: 12px;
       padding: 20px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
@@ -210,6 +224,12 @@
       font-size: 0.85rem;
       color: #666666;
       line-height: 1.5;
+    }
+    .modal-error {
+      margin: -8px 0 12px;
+      font-size: 0.82rem;
+      color: var(--closed-color);
+      display: none;
     }
     .modal-input {
       width: 100%;
@@ -245,6 +265,82 @@
       background: var(--primary-color);
       color: #ffffff;
     }
+    .btn-save:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    /* 簡易カレンダー */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cal-month-label {
+      font-size: 1rem;
+      color: #333333;
+    }
+    .cal-nav-btn {
+      background: #f3f3f3;
+      border: none;
+      color: #555555;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-nav-btn:active {
+      background: #e2e2e2;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .cal-dow {
+      font-size: 0.75rem;
+      color: #888888;
+      padding: 4px 0;
+    }
+    .cal-dow.sun {
+      color: var(--closed-color);
+    }
+    .cal-dow.sat {
+      color: var(--primary-color);
+    }
+    .cal-day {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #333333;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cal-day:hover {
+      background: #f2f5f7;
+    }
+    .cal-day.empty {
+      cursor: default;
+      pointer-events: none;
+    }
+    .cal-day.today {
+      border: 1px solid var(--primary-color);
+    }
+    .cal-day.selected {
+      background: var(--primary-color);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -263,6 +359,7 @@
     <div class="tab-container" id="tabs" style="display: none;">
       <div class="tab-button active" id="tab-today" onclick="switchTab('today')">Today</div>
       <div class="tab-button" id="tab-tomorrow" onclick="switchTab('tomorrow')">Tomorrow</div>
+      <div class="tab-button" id="tab-custom" onclick="openCalendarModal()">指定日</div>
     </div>
 
     <div id="loading">カレンダーからデータを取得しています...</div>
@@ -276,17 +373,34 @@
     </div>
   </main>
 
-  <footer>v2.1.0</footer>
+  <footer>v2.3.1</footer>
 
   <!-- パスワード設定モーダル -->
   <div class="modal-backdrop" id="settings-modal">
     <div class="modal-card">
       <h3 class="modal-title">アクセス設定</h3>
-      <p class="modal-desc">GASで発行されたパスワードを入力してください。</p>
+      <p class="modal-desc">GASで発行されたパスワードを入力してください。一度認証すると端末に保存されます。</p>
       <input type="password" id="password-input" class="modal-input" placeholder="パスワードを入力" autocomplete="off">
+      <p class="modal-error" id="password-error">パスワードが一致しません。</p>
       <div class="modal-actions">
         <button type="button" class="btn btn-cancel" id="cancel-settings-btn">キャンセル</button>
         <button type="button" class="btn btn-save" id="save-settings-btn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 簡易カレンダーモーダル -->
+  <div class="modal-backdrop" id="calendar-modal">
+    <div class="modal-card">
+      <div class="cal-header">
+        <button type="button" class="cal-nav-btn" id="cal-prev-btn" aria-label="前月">‹</button>
+        <div class="cal-month-label" id="cal-month-label"></div>
+        <button type="button" class="cal-nav-btn" id="cal-next-btn" aria-label="翌月">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-cancel" id="cancel-cal-btn">キャンセル</button>
+        <button type="button" class="btn btn-save" id="confirm-cal-btn">決定</button>
       </div>
     </div>
   </div>
@@ -297,13 +411,42 @@
     const STORAGE_KEY = 'sentonavi_password';
 
     let apiData = null;
-    let currentTab = 'today';
+    let currentTab = 'today'; // 'today' | 'tomorrow' | 'custom'
+    let customDayData = null; // { isoDate, date, weekday, closedEvents }
+    const customCache = {};   // isoDate -> selected data
 
+    // 端末への永続保存（localStorage + Cookie の二重保存で消えにくくする）
+    function getSavedPassword() {
+      let pw = '';
+      try {
+        pw = localStorage.getItem(STORAGE_KEY) || '';
+      } catch (e) {}
+      if (!pw) {
+        const match = document.cookie.match(/(?:^|;\s*)sentonavi_pw=([^;]+)/);
+        if (match) {
+          pw = decodeURIComponent(match[1]);
+          try { localStorage.setItem(STORAGE_KEY, pw); } catch (e) {}
+        }
+      }
+      return pw.trim();
+    }
+
+    function savePasswordToDevice(pw) {
+      try {
+        localStorage.setItem(STORAGE_KEY, pw);
+      } catch (e) {}
+      document.cookie = `sentonavi_pw=${encodeURIComponent(pw)}; max-age=34560000; path=/; SameSite=Lax`;
+    }
+
+    // パスワード設定モーダル制御
     const modalEl = document.getElementById('settings-modal');
     const passwordInputEl = document.getElementById('password-input');
+    const passwordErrorEl = document.getElementById('password-error');
+    const saveSettingsBtn = document.getElementById('save-settings-btn');
 
     function openSettingsModal() {
-      passwordInputEl.value = localStorage.getItem(STORAGE_KEY) || '';
+      passwordInputEl.value = getSavedPassword();
+      passwordErrorEl.style.display = 'none';
       modalEl.classList.add('open');
       setTimeout(() => passwordInputEl.focus(), 50);
     }
@@ -318,21 +461,239 @@
       if (e.target === modalEl) closeSettingsModal();
     });
 
-    document.getElementById('save-settings-btn').addEventListener('click', () => {
+    saveSettingsBtn.addEventListener('click', async () => {
       const val = passwordInputEl.value.trim();
-      localStorage.setItem(STORAGE_KEY, val);
-      closeSettingsModal();
-      fetchData();
+      if (!val) {
+        passwordErrorEl.textContent = 'パスワードを入力してください。';
+        passwordErrorEl.style.display = 'block';
+        return;
+      }
+
+      saveSettingsBtn.disabled = true;
+      saveSettingsBtn.textContent = '確認中...';
+      passwordErrorEl.style.display = 'none';
+
+      const ok = await fetchData(val, true);
+      saveSettingsBtn.disabled = false;
+      saveSettingsBtn.textContent = '保存';
+
+      if (ok) {
+        savePasswordToDevice(val);
+        closeSettingsModal();
+      } else {
+        passwordErrorEl.textContent = 'パスワードが一致しません。';
+        passwordErrorEl.style.display = 'block';
+      }
     });
 
     passwordInputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        document.getElementById('save-settings-btn').click();
+        saveSettingsBtn.click();
       }
     });
 
-    async function fetchData() {
-      const password = (localStorage.getItem(STORAGE_KEY) || '').trim();
+    // 簡易カレンダー制御
+    const calModalEl = document.getElementById('calendar-modal');
+    const calMonthLabelEl = document.getElementById('cal-month-label');
+    const calGridEl = document.getElementById('cal-grid');
+    let viewYear = new Date().getFullYear();
+    let viewMonth = new Date().getMonth();
+    let pendingDate = new Date();
+
+    function formatIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function openCalendarModal() {
+      if (customDayData && customDayData.isoDate) {
+        const parts = customDayData.isoDate.split('-').map(Number);
+        pendingDate = new Date(parts[0], parts[1] - 1, parts[2]);
+      } else {
+        pendingDate = new Date();
+      }
+      viewYear = pendingDate.getFullYear();
+      viewMonth = pendingDate.getMonth();
+      renderCalendar();
+      calModalEl.classList.add('open');
+    }
+
+    function closeCalendarModal() {
+      calModalEl.classList.remove('open');
+    }
+
+    function renderCalendar() {
+      calMonthLabelEl.textContent = `${viewYear}年 ${viewMonth + 1}月`;
+      calGridEl.innerHTML = '';
+
+      const dows = ['日', '月', '火', '水', '木', '金', '土'];
+      dows.forEach((label, idx) => {
+        const el = document.createElement('div');
+        el.className = 'cal-dow' + (idx === 0 ? ' sun' : idx === 6 ? ' sat' : '');
+        el.textContent = label;
+        calGridEl.appendChild(el);
+      });
+
+      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayIso = formatIsoDate(new Date());
+      const pendingIso = formatIsoDate(pendingDate);
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-day empty';
+        calGridEl.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cellDate = new Date(viewYear, viewMonth, d);
+        const cellIso = formatIsoDate(cellDate);
+        const cell = document.createElement('div');
+        cell.className = 'cal-day';
+        if (cellIso === todayIso) cell.classList.add('today');
+        if (cellIso === pendingIso) cell.classList.add('selected');
+        cell.textContent = d;
+
+        cell.addEventListener('click', () => {
+          pendingDate = cellDate;
+          renderCalendar();
+        });
+
+        calGridEl.appendChild(cell);
+      }
+    }
+
+    document.getElementById('cal-prev-btn').addEventListener('click', () => {
+      viewMonth--;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById('cal-next-btn').addEventListener('click', () => {
+      viewMonth++;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById('cancel-cal-btn').addEventListener('click', closeCalendarModal);
+    calModalEl.addEventListener('click', (e) => {
+      if (e.target === calModalEl) closeCalendarModal();
+    });
+
+    document.getElementById('confirm-cal-btn').addEventListener('click', async () => {
+      const iso = formatIsoDate(pendingDate);
+      closeCalendarModal();
+      await selectCustomDate(iso);
+    });
+
+    async function selectCustomDate(isoDate) {
+      const password = getSavedPassword();
+      if (!password) {
+        openSettingsModal();
+        return;
+      }
+
+      setActiveTabStyle('custom');
+      currentTab = 'custom';
+
+      if (customCache[isoDate]) {
+        customDayData = customCache[isoDate];
+        updateCustomTabLabel(customDayData);
+        renderLists();
+        return;
+      }
+
+      const loadingEl = document.getElementById('loading');
+      document.getElementById('content').style.display = 'none';
+      loadingEl.style.display = 'block';
+      loadingEl.textContent = '指定日のデータを取得しています...';
+
+      try {
+        const requestUrl = `${GAS_API_URL}?token=${encodeURIComponent(password)}&date=${encodeURIComponent(isoDate)}`;
+        const response = await fetch(requestUrl);
+        const data = await response.json();
+
+        if (data.error === 'Unauthorized') {
+          loadingEl.textContent = 'パスワードが一致しません。右上の歯車マークから確認してください。';
+          return;
+        }
+        if (data.error || !data.selected) {
+          loadingEl.textContent = '指定日のデータ取得に失敗しました。';
+          return;
+        }
+
+        apiData = data;
+        customDayData = data.selected;
+        customCache[isoDate] = data.selected;
+        updateCustomTabLabel(customDayData);
+
+        loadingEl.style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+        renderLists();
+      } catch (error) {
+        console.error(error);
+        loadingEl.textContent = '指定日のデータ取得に失敗しました。';
+      }
+    }
+
+    function updateCustomTabLabel(dayInfo) {
+      document.getElementById('tab-custom').innerHTML =
+        `指定日<span class="tab-date">(${dayInfo.date}：${dayInfo.weekday})</span>`;
+    }
+
+    function setActiveTabStyle(tab) {
+      document.getElementById('tab-today').classList.toggle('active', tab === 'today');
+      document.getElementById('tab-tomorrow').classList.toggle('active', tab === 'tomorrow');
+      document.getElementById('tab-custom').classList.toggle('active', tab === 'custom');
+    }
+
+    /**
+     * 現在時刻が営業時間内かどうかを判定します（Todayタブ用）。
+     * - 営業時間ルールが未登録の場合は true（白地・7097b1文字）
+     * - 25:00 や 01:00 などの深夜営業、および日付跨ぎ（0:00〜1:00）にも対応
+     */
+    function isCurrentlyOpen(sento) {
+      const rules = sento.hours || [];
+      if (rules.length === 0) return true;
+
+      const now = new Date();
+      const todayDow = now.getDay(); // 0(日)〜6(土)
+      const yesterdayDow = (todayDow + 6) % 7;
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      // 1. 本日の営業時間枠内かチェック
+      const todayRules = rules.filter(r => !r.days || r.days.includes(todayDow));
+      for (const r of todayRules) {
+        if (nowMin >= r.startMin && nowMin < r.endMin) {
+          return true;
+        }
+      }
+
+      // 2. 昨日の深夜営業（endMin > 1440）が日付を跨いで現在時刻まで続いているかチェック
+      const yesterdayClosed = (apiData && apiData.yesterday && apiData.yesterday.closedEvents || [])
+        .some(eventTitle => eventTitle.includes(sento.name));
+      if (!yesterdayClosed) {
+        const yesterdayRules = rules.filter(r => !r.days || r.days.includes(yesterdayDow));
+        for (const r of yesterdayRules) {
+          if (r.endMin > 24 * 60 && (nowMin + 24 * 60) < r.endMin) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    async function fetchData(overridePassword = null, isFromModal = false) {
+      const password = (overridePassword !== null ? overridePassword : getSavedPassword()).trim();
       const loadingEl = document.getElementById('loading');
 
       if (!password) {
@@ -340,14 +701,16 @@
         document.getElementById('content').style.display = 'none';
         loadingEl.style.display = 'block';
         loadingEl.textContent = '右上の歯車マークからパスワードを設定してください。';
-        openSettingsModal();
-        return;
+        if (!isFromModal) openSettingsModal();
+        return false;
       }
 
-      document.getElementById('tabs').style.display = 'none';
-      document.getElementById('content').style.display = 'none';
-      loadingEl.style.display = 'block';
-      loadingEl.textContent = 'カレンダーからデータを取得しています...';
+      if (!isFromModal) {
+        document.getElementById('tabs').style.display = 'none';
+        document.getElementById('content').style.display = 'none';
+        loadingEl.style.display = 'block';
+        loadingEl.textContent = 'カレンダーからデータを取得しています...';
+      }
 
       try {
         const requestUrl = `${GAS_API_URL}?token=${encodeURIComponent(password)}`;
@@ -355,14 +718,19 @@
         const data = await response.json();
 
         if (data.error === 'Unauthorized') {
-          loadingEl.textContent = 'パスワードが一致しません。右上の歯車マークから正しいパスワードを入力してください。';
-          return;
+          if (!isFromModal) {
+            loadingEl.textContent = 'パスワードが一致しません。右上の歯車マークから正しいパスワードを入力してください。';
+          }
+          return false;
         }
         if (data.error) {
-          loadingEl.textContent = 'データの取得に失敗しました。カレンダー連携の設定を確認してください。';
-          return;
+          if (!isFromModal) {
+            loadingEl.textContent = 'データの取得に失敗しました。カレンダー連携の設定を確認してください。';
+          }
+          return false;
         }
 
+        savePasswordToDevice(password);
         apiData = data;
 
         document.getElementById('tab-today').innerHTML =
@@ -375,24 +743,20 @@
         document.getElementById('content').style.display = 'block';
 
         renderLists();
+        return true;
       } catch (error) {
         console.error(error);
-        loadingEl.textContent = 'データの取得に失敗しました。カレンダー連携の設定を確認してください。';
+        if (!isFromModal) {
+          loadingEl.textContent = 'データの取得に失敗しました。カレンダー連携の設定を確認してください。';
+        }
+        return false;
       }
     }
 
     function switchTab(tab) {
       if (!apiData) return;
       currentTab = tab;
-
-      if (tab === 'today') {
-        document.getElementById('tab-today').classList.add('active');
-        document.getElementById('tab-tomorrow').classList.remove('active');
-      } else {
-        document.getElementById('tab-tomorrow').classList.add('active');
-        document.getElementById('tab-today').classList.remove('active');
-      }
-
+      setActiveTabStyle(tab);
       renderLists();
     }
 
@@ -400,14 +764,20 @@
       if (!apiData) return;
 
       const sentoMaster = apiData.sentoList || [];
-      const closedNames = currentTab === 'today'
-        ? (apiData.today.closedEvents || [])
-        : (apiData.tomorrow.closedEvents || []);
+      let closedNames = [];
+      if (currentTab === 'today') {
+        closedNames = apiData.today.closedEvents || [];
+      } else if (currentTab === 'tomorrow') {
+        closedNames = apiData.tomorrow.closedEvents || [];
+      } else if (currentTab === 'custom' && customDayData) {
+        closedNames = customDayData.closedEvents || [];
+      }
 
       const openList = [];
       const closedList = [];
 
       sentoMaster.forEach(sento => {
+        // 定休日カレンダーに登録がある場合は営業時間設定に関わらず優先してClosedに振り分け
         const isClosed = closedNames.some(eventTitle => eventTitle.includes(sento.name));
         if (isClosed) {
           closedList.push(sento);
@@ -416,11 +786,25 @@
         }
       });
 
-      renderListDom('open-list', openList, 'open-card');
-      renderListDom('closed-list', closedList, 'closed-card');
+      renderOpenListDom('open-list', openList);
+      renderClosedListDom('closed-list', closedList);
     }
 
-    function renderListDom(elementId, list, cardClass) {
+    function attachCardClick(li, sento) {
+      li.addEventListener('click', () => {
+        let targetUrl = '';
+        if (sento.mapUrl && sento.mapUrl !== '') {
+          targetUrl = sento.mapUrl;
+        } else if (sento.location && sento.location !== '') {
+          targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.location)}`;
+        } else {
+          targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.name + ' 銭湯')}`;
+        }
+        window.open(targetUrl, '_blank');
+      });
+    }
+
+    function renderOpenListDom(elementId, list) {
       const container = document.getElementById(elementId);
       container.innerHTML = '';
       if (list.length === 0) {
@@ -430,21 +814,28 @@
       }
       list.forEach(sento => {
         const li = document.createElement('li');
-        li.className = `sento-card ${cardClass}`;
+        // Todayタブのみ現在時刻で営業中／営業時間外を判定して反転表示
+        const openNow = (currentTab === 'today') ? isCurrentlyOpen(sento) : true;
+        li.className = openNow ? 'sento-card open-card' : 'sento-card outside-hours-card';
         li.textContent = sento.name;
+        attachCardClick(li, sento);
+        container.appendChild(li);
+      });
+    }
 
-        li.addEventListener('click', () => {
-          let targetUrl = '';
-          if (sento.mapUrl && sento.mapUrl !== '') {
-            targetUrl = sento.mapUrl;
-          } else if (sento.location && sento.location !== '') {
-            targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.location)}`;
-          } else {
-            targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.name + ' 銭湯')}`;
-          }
-          window.open(targetUrl, '_blank');
-        });
-
+    function renderClosedListDom(elementId, list) {
+      const container = document.getElementById(elementId);
+      container.innerHTML = '';
+      if (list.length === 0) {
+        container.innerHTML =
+          '<li style="grid-column: 1/-1; text-align: center; color: #777777; padding: 10px;">該当なし</li>';
+        return;
+      }
+      list.forEach(sento => {
+        const li = document.createElement('li');
+        li.className = 'sento-card closed-card';
+        li.textContent = sento.name;
+        attachCardClick(li, sento);
         container.appendChild(li);
       });
     }
