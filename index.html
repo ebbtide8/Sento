@@ -151,7 +151,7 @@
       font-weight: 400;
       font-size: 0.95rem;
       cursor: pointer;
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.2s ease, color 0.2s ease;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
@@ -159,10 +159,18 @@
       transform: scale(0.97);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
+    /* 営業時間中：白地に7097b1文字 */
     .open-card {
+      background: #ffffff;
       color: #7097b1;
     }
+    /* 営業時間外：7097b1地に白抜き文字（営業中と反転） */
+    .outside-hours-card {
+      background: #7097b1;
+      color: #ffffff;
+    }
     .closed-card {
+      background: #ffffff;
       color: #777777;
       opacity: 0.72;
     }
@@ -365,7 +373,7 @@
     </div>
   </main>
 
-  <footer>v2.2.0</footer>
+  <footer>v2.3.0</footer>
 
   <!-- パスワード設定モーダル -->
   <div class="modal-backdrop" id="settings-modal">
@@ -427,7 +435,6 @@
       try {
         localStorage.setItem(STORAGE_KEY, pw);
       } catch (e) {}
-      // 400日間保持するCookieにもバックアップ保存
       document.cookie = `sentonavi_pw=${encodeURIComponent(pw)}; max-age=34560000; path=/; SameSite=Lax`;
     }
 
@@ -490,7 +497,7 @@
     const calMonthLabelEl = document.getElementById('cal-month-label');
     const calGridEl = document.getElementById('cal-grid');
     let viewYear = new Date().getFullYear();
-    let viewMonth = new Date().getMonth(); // 0-11
+    let viewMonth = new Date().getMonth();
     let pendingDate = new Date();
 
     function formatIsoDate(d) {
@@ -648,6 +655,43 @@
       document.getElementById('tab-custom').classList.toggle('active', tab === 'custom');
     }
 
+    /**
+     * 現在時刻が営業時間内かどうかを判定します（Todayタブ用）。
+     * - 営業時間ルールが未登録の場合は true（白地・7097b1文字）
+     * - 25:00 や 01:00 などの深夜営業、および日付跨ぎ（0:00〜1:00）にも対応
+     */
+    function isCurrentlyOpen(sento) {
+      const rules = sento.hours || [];
+      if (rules.length === 0) return true;
+
+      const now = new Date();
+      const todayDow = now.getDay(); // 0(日)〜6(土)
+      const yesterdayDow = (todayDow + 6) % 7;
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      // 1. 本日の営業時間枠内かチェック
+      const todayRules = rules.filter(r => !r.days || r.days.includes(todayDow));
+      for (const r of todayRules) {
+        if (nowMin >= r.startMin && nowMin < r.endMin) {
+          return true;
+        }
+      }
+
+      // 2. 昨日の深夜営業（endMin > 1440）が日付を跨いで現在時刻まで続いているかチェック
+      const yesterdayClosed = (apiData && apiData.yesterday && apiData.yesterday.closedEvents || [])
+        .some(eventTitle => eventTitle.includes(sento.name));
+      if (!yesterdayClosed) {
+        const yesterdayRules = rules.filter(r => !r.days || r.days.includes(yesterdayDow));
+        for (const r of yesterdayRules) {
+          if (r.endMin > 24 * 60 && (nowMin + 24 * 60) < r.endMin) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
     async function fetchData(overridePassword = null, isFromModal = false) {
       const password = (overridePassword !== null ? overridePassword : getSavedPassword()).trim();
       const loadingEl = document.getElementById('loading');
@@ -686,7 +730,6 @@
           return false;
         }
 
-        // 初回認証成功時も端末へ確実に保存
         savePasswordToDevice(password);
         apiData = data;
 
@@ -734,6 +777,7 @@
       const closedList = [];
 
       sentoMaster.forEach(sento => {
+        // 定休日カレンダーに登録がある場合は営業時間設定に関わらず優先してClosedに振り分け
         const isClosed = closedNames.some(eventTitle => eventTitle.includes(sento.name));
         if (isClosed) {
           closedList.push(sento);
@@ -742,11 +786,25 @@
         }
       });
 
-      renderListDom('open-list', openList, 'open-card');
-      renderListDom('closed-list', closedList, 'closed-card');
+      renderOpenListDom('open-list', openList);
+      renderClosedListDom('closed-list', closedList);
     }
 
-    function renderListDom(elementId, list, cardClass) {
+    function attachCardClick(li, sento) {
+      li.addEventListener('click', () => {
+        let targetUrl = '';
+        if (sento.mapUrl && sento.mapUrl !== '') {
+          targetUrl = sento.mapUrl;
+        } else if (sento.location && sento.location !== '') {
+          targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.location)}`;
+        } else {
+          targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.name + ' 銭湯')}`;
+        }
+        window.open(targetUrl, '_blank');
+      });
+    }
+
+    function renderOpenListDom(elementId, list) {
       const container = document.getElementById(elementId);
       container.innerHTML = '';
       if (list.length === 0) {
@@ -756,21 +814,28 @@
       }
       list.forEach(sento => {
         const li = document.createElement('li');
-        li.className = `sento-card ${cardClass}`;
+        // Todayタブのみ現在時刻で営業中／営業時間外を判定して反転表示
+        const openNow = (currentTab === 'today') ? isCurrentlyOpen(sento) : true;
+        li.className = openNow ? 'sento-card open-card' : 'sento-card outside-hours-card';
         li.textContent = sento.name;
+        attachCardClick(li, sento);
+        container.appendChild(li);
+      });
+    }
 
-        li.addEventListener('click', () => {
-          let targetUrl = '';
-          if (sento.mapUrl && sento.mapUrl !== '') {
-            targetUrl = sento.mapUrl;
-          } else if (sento.location && sento.location !== '') {
-            targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.location)}`;
-          } else {
-            targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sento.name + ' 銭湯')}`;
-          }
-          window.open(targetUrl, '_blank');
-        });
-
+    function renderClosedListDom(elementId, list) {
+      const container = document.getElementById(elementId);
+      container.innerHTML = '';
+      if (list.length === 0) {
+        container.innerHTML =
+          '<li style="grid-column: 1/-1; text-align: center; color: #777777; padding: 10px;">該当なし</li>';
+        return;
+      }
+      list.forEach(sento => {
+        const li = document.createElement('li');
+        li.className = 'sento-card closed-card';
+        li.textContent = sento.name;
+        attachCardClick(li, sento);
         container.appendChild(li);
       });
     }
